@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Parail 検証</title>
+<style>
+  :root { --bg:#0e0e10; --panel:#1b1b1e; --line:rgba(255,255,255,.10); --t1:#f2f2f4; --t2:#a4a4ab; --acc:#ff7802; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; background:var(--bg); color:var(--t1);
+    font:15px/1.5 -apple-system, "Hiragino Sans", system-ui, sans-serif; }
+  /* 段落の下の余白は使わない（スクリブルで別の字が消える原因になった）。間隔は padding で取る */
+  p,h1,h2,h3 { margin:0; }
+  header { position:sticky; top:0; z-index:5; background:rgba(14,14,16,.94);
+    padding:calc(env(safe-area-inset-top) + 24px) 20px 12px; border-bottom:1px solid var(--line);
+    display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:17px; font-weight:700; flex:1 1 auto; }
+  button { font:inherit; font-size:15px; color:var(--t1); background:#2a2a2e; border:1px solid var(--line);
+    border-radius:12px; padding:9px 14px; min-height:40px; cursor:pointer; touch-action:manipulation; }
+  button.acc { background:var(--acc); color:#111; border-color:transparent; font-weight:700; }
+  button.ok.on { background:#2d4a2d; border-color:#5a8a5a; }
+  button.ng.on { background:#4a2d2d; border-color:#8a5a5a; }
+  main { padding:16px 20px 120px; max-width:900px; margin:0 auto; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:16px; }
+  section + section { margin-top:16px; }
+  h2 { font-size:16px; font-weight:700; padding-bottom:6px; }
+  .how { color:var(--t2); font-size:14px; padding-bottom:10px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; padding-top:10px; }
+  .q { display:block; width:100%; font-size:14px; }
+  .btns { display:flex; gap:8px; }
+  .btns button { min-width:96px; }
+  .mono { font:13px/1.5 ui-monospace, Menlo, monospace; color:var(--t2); white-space:pre-wrap; word-break:break-all; }
+  textarea, input[type=text] { width:100%; font-size:20px; color:var(--t1); background:#111114;
+    border:1px solid var(--line); border-radius:12px; padding:10px 12px; }
+  textarea { height:110px; resize:vertical; }
+  .ce { font-size:20px; min-height:56px; background:#111114; border:1px solid var(--line); border-radius:12px; padding:10px 12px; outline:none; }
+  canvas { display:block; width:100%; height:320px; background:#111114; border:1px solid var(--line);
+    border-radius:12px; touch-action:none; }
+  .panel { user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+    background:rgba(255,255,255,.07); border-radius:10px; padding:14px 16px; font-size:16px; width:220px; }
+  .panel.pressing { outline:2px solid var(--acc); }
+  .pop { margin-top:10px; padding:12px 14px; border-radius:12px; background:#26262a; border:1px solid var(--line); display:none; }
+  .pop.show { display:block; }
+  .big { font-size:22px; font-weight:700; }
+  .toast { position:fixed; left:50%; top:calc(env(safe-area-inset-top) + 90px); transform:translateX(-50%);
+    background:#2a2a2e; border:1px solid var(--line); padding:10px 16px; border-radius:12px; display:none; z-index:9; }
+  #probe { position:fixed; visibility:hidden; pointer-events:none;
+    top:env(safe-area-inset-top); right:env(safe-area-inset-right); bottom:env(safe-area-inset-bottom); left:env(safe-area-inset-left); }
+</style>
+</head>
+<body>
+<div id="probe"></div>
+<header>
+  <h1>Parail 検証</h1>
+  <button class="acc" id="copy">結果をコピー</button>
+  <button id="reset">記録を消す</button>
+</header>
+<div class="toast" id="toast"></div>
+<main>
+
+<section>
+  <h2>0. 何のための確認か</h2>
+  <p class="how">手書きカレンダーメモを Parail で使うときに、中心の機能（スクリブル・Pencil・長押し・保存など）が Parail の中でも動くかを確かめます。各項目をやって「できた／できない」を押し、最後に上の「結果をコピー」を押してチャットに貼ってください。数字（向き・保存の回数など）は自動で記録されます。</p>
+</section>
+
+<section id="s1">
+  <h2>1. スクリブル（入力欄）</h2>
+  <p class="how">下の欄に Pencil で「てすと」と書く → 「と」の上に横線を引いて消す。</p>
+  <textarea id="ta" placeholder="ここに Pencil で書く"></textarea>
+  <div class="row"><span class="q">書いた字が欄に入った</span><span class="btns"><button class="ok" data-k="s1_write" data-v="できた">できた</button><button class="ng" data-k="s1_write" data-v="できない">できない</button></span></div>
+  <div class="row"><span class="q">横線で「と」だけが消えた（別の字が消えない）</span><span class="btns"><button class="ok" data-k="s1_erase" data-v="できた">できた</button><button class="ng" data-k="s1_erase" data-v="できない">できない</button></span></div>
+</section>
+
+<section id="s2">
+  <h2>2. スクリブル（文章の中）</h2>
+  <p class="how">下の枠（メモの本文と同じ書き方の欄）を Pencil で押して「あいう」と書く → 「う」の上に横線を引いて消す。</p>
+  <div class="ce" contenteditable="true" id="ce"></div>
+  <div class="row"><span class="q">書いた字が入った</span><span class="btns"><button class="ok" data-k="s2_write" data-v="できた">できた</button><button class="ng" data-k="s2_write" data-v="できない">できない</button></span></div>
+  <div class="row"><span class="q">横線で「う」だけが消えた</span><span class="btns"><button class="ok" data-k="s2_erase" data-v="できた">できた</button><button class="ng" data-k="s2_erase" data-v="できない">できない</button></span></div>
+  <div class="row"><span class="q">何もない所を押しても拡大鏡が出ない</span><span class="btns"><button class="ok" data-k="s2_loupe" data-v="出ない">出ない</button><button class="ng" data-k="s2_loupe" data-v="出る">出る</button></span></div>
+</section>
+
+<section id="s3">
+  <h2>3. Pencil で線を描く</h2>
+  <p class="how">下の枠に Pencil で、ぐるぐる・縦に長い線・速い線を描く。指でも1本描く。</p>
+  <canvas id="cv"></canvas>
+  <div class="row"><button id="cvClear">消す</button><span class="mono" id="cvInfo">まだ描いていません</span></div>
+  <div class="row"><span class="q">縦に描いても画面が動かない</span><span class="btns"><button class="ok" data-k="s3_scroll" data-v="動かない">動かない</button><button class="ng" data-k="s3_scroll" data-v="動く">動く</button></span></div>
+  <div class="row"><span class="q">線が途切れず、ペン先に遅れずついてくる</span><span class="btns"><button class="ok" data-k="s3_line" data-v="できた">できた</button><button class="ng" data-k="s3_line" data-v="できない">できない</button></span></div>
+</section>
+
+<section id="s4">
+  <h2>4. 長押しで中身を見る</h2>
+  <p class="how">下のパネルを Pencil で長押し（0.5秒）→ 下に中身が出るか見る。指でも同じことをする。押している間はパネルにオレンジの枠が付く。</p>
+  <div class="panel" id="lp">12/14 デザイン案</div>
+  <div class="pop" id="lpPop"><span class="big">中身が出ました</span><div class="mono" id="lpWho"></div></div>
+  <div class="row"><span class="mono" id="lpInfo">長押しの回数：ペン 0 ／ 指 0（途中で外れた：ペン 0 ／ 指 0）</span></div>
+  <div class="row"><span class="q">Pencil で長押しして中身が出た</span><span class="btns"><button class="ok" data-k="s4_pen" data-v="できた">できた</button><button class="ng" data-k="s4_pen" data-v="できない">できない</button></span></div>
+  <div class="row"><span class="q">指で長押ししても、文字選択やメニューが出なかった</span><span class="btns"><button class="ok" data-k="s4_finger" data-v="出なかった">出なかった</button><button class="ng" data-k="s4_finger" data-v="出た">出た</button></span></div>
+</section>
+
+<section id="s5">
+  <h2>5. 保存が消えないか</h2>
+  <p class="how">このページを開くたびに数が1つ増えます。Parail を完全に終了（アプリの切り替え画面で上へはらう）→ もう一度ショートカットから開く。数が増えていれば保存は残っています。1日以上あけてもう一度開くと、なお良いです。</p>
+  <div class="row"><span class="big" id="stCount">—</span></div>
+  <div class="mono" id="stInfo"></div>
+</section>
+
+<section id="s6">
+  <h2>6. 画面から離れたときの合図</h2>
+  <p class="how">ほかのアプリに切り替える → 戻る。画面を消す → つける。Parail のもう片方の画面を触る → 戻る。下に合図の記録が増えます（要約を「閉じたとき以外」にも動かすため）。</p>
+  <div class="mono" id="evLog"></div>
+</section>
+
+<section id="s7">
+  <h2>7. 向きとカメラの穴</h2>
+  <p class="how">閉じた状態で、縦・横（穴が左上）・横（穴が右下）の3つの持ち方それぞれで、今の穴の位置のボタンを押す。開いた状態でも1回押す。</p>
+  <div class="mono" id="ori"></div>
+  <div class="row">
+    <button data-hole="閉じた：穴は右上">閉じた：穴は右上</button>
+    <button data-hole="閉じた：穴は左上">閉じた：穴は左上</button>
+    <button data-hole="閉じた：穴は右下">閉じた：穴は右下</button>
+    <button data-hole="開いた">開いた</button>
+  </div>
+  <div class="mono" id="holeLog"></div>
+</section>
+
+<section id="s8">
+  <h2>8. 半開き</h2>
+  <p class="how">開いた横持ちから、少し折って半開きにする → 下の表示が「folded」に変わるか見る。</p>
+  <div class="mono" id="post"></div>
+  <div class="row"><span class="q">半開きで「folded」になった</span><span class="btns"><button class="ok" data-k="s8_fold" data-v="なった">なった</button><button class="ng" data-k="s8_fold" data-v="ならない">ならない</button></span></div>
+</section>
+
+</main>
+<script>
+(() => {
+  const KEY = 'parail-check-v1';
+  const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
+  let R = load();
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(R)); } catch (e) {} };
+  const $ = s => document.querySelector(s);
+  const now = () => { const d = new Date(); return d.toLocaleString('ja-JP', { hour12:false }); };
+  const toast = t => { const el = $('#toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = 'none', 1600); };
+
+  // ── できた／できない
+  const paintAnswers = () => document.querySelectorAll('button[data-k]').forEach(b => b.classList.toggle('on', (R.ans || {})[b.dataset.k] === b.dataset.v));
+  document.addEventListener('click', e => {
+    const b = e.target.closest('button[data-k]'); if (!b) return;
+    R.ans = R.ans || {}; R.ans[b.dataset.k] = b.dataset.v; save(); paintAnswers();
+  });
+  paintAnswers();
+
+  // ── 3. 線
+  const cv = $('#cv'), cx = cv.getContext('2d');
+  const fit = () => { const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1; cv.width = r.width * d; cv.height = r.height * d; cx.setTransform(d,0,0,d,0,0); cx.lineCap = cx.lineJoin = 'round'; cx.strokeStyle = '#f2f2f4'; };
+  fit(); addEventListener('resize', fit);
+  let drawing = null; const st = R.draw || { pen:0, touch:0, mouse:0, maxP:0, coal:0 };
+  cv.addEventListener('pointerdown', e => { drawing = e.pointerId; cv.setPointerCapture(e.pointerId); const r = cv.getBoundingClientRect(); cx.beginPath(); cx.moveTo(e.clientX - r.left, e.clientY - r.top); st[e.pointerType] = (st[e.pointerType] || 0) + 1; e.preventDefault(); });
+  cv.addEventListener('pointermove', e => {
+    if (drawing !== e.pointerId) return;
+    const r = cv.getBoundingClientRect(); const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    st.coal = Math.max(st.coal, evs.length);
+    for (const p of evs) { st.maxP = Math.max(st.maxP, p.pressure || 0); cx.lineWidth = p.pointerType === 'pen' ? 1 + (p.pressure || .5) * 4 : 3; cx.lineTo(p.clientX - r.left, p.clientY - r.top); cx.stroke(); cx.beginPath(); cx.moveTo(p.clientX - r.left, p.clientY - r.top); }
+  });
+  const end = e => { if (drawing !== e.pointerId) return; drawing = null; R.draw = st; save(); showDraw(); };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', e => { st.cancel = (st.cancel || 0) + 1; end(e); });
+  const showDraw = () => { $('#cvInfo').textContent = `線の数：ペン ${st.pen||0} ／ 指 ${st.touch||0}　最大の筆圧 ${(st.maxP||0).toFixed(2)}　途中で切れた ${st.cancel||0}`; };
+  if (R.draw) showDraw();
+  $('#cvClear').onclick = () => cx.clearRect(0, 0, cv.width, cv.height);
+
+  // ── 4. 長押し（iOS 標準と同じ：0.5秒・10ポイントまでの動き）
+  const lp = $('#lp'), pop = $('#lpPop'); const L = R.lp || { pen:0, touch:0, failpen:0, failtouch:0 };
+  const showLp = () => $('#lpInfo').textContent = `長押しの回数：ペン ${L.pen} ／ 指 ${L.touch}（途中で外れた：ペン ${L.failpen} ／ 指 ${L.failtouch}）`;
+  showLp();
+  let lpT = null, lpX = 0, lpY = 0, lpType = '';
+  const lpCancel = fail => { if (!lpT) return; clearTimeout(lpT); lpT = null; lp.classList.remove('pressing'); if (fail && (lpType === 'pen' || lpType === 'touch')) { L['fail' + lpType]++; R.lp = L; save(); showLp(); } };
+  lp.addEventListener('pointerdown', e => {
+    lpX = e.clientX; lpY = e.clientY; lpType = e.pointerType; lp.classList.add('pressing'); pop.classList.remove('show');
+    lpT = setTimeout(() => { lpT = null; lp.classList.remove('pressing'); pop.classList.add('show'); $('#lpWho').textContent = (lpType === 'pen' ? 'Pencil' : lpType === 'touch' ? '指' : lpType) + ' で長押し'; if (L[lpType] !== undefined) L[lpType]++; R.lp = L; save(); showLp(); }, 500);
+  });
+  lp.addEventListener('pointermove', e => { if (lpT && Math.hypot(e.clientX - lpX, e.clientY - lpY) > 10) lpCancel(true); });
+  lp.addEventListener('pointerup', () => lpCancel(true));
+  lp.addEventListener('pointercancel', () => lpCancel(true));
+  lp.addEventListener('contextmenu', e => e.preventDefault());
+
+  // ── 5. 保存
+  R.opens = (R.opens || 0) + 1; R.firstOpen = R.firstOpen || now(); R.lastOpen = now(); save();
+  const idbCount = new Promise(res => {
+    try {
+      const rq = indexedDB.open('parail-check', 1);
+      rq.onupgradeneeded = () => rq.result.createObjectStore('kv');
+      rq.onsuccess = () => { const db = rq.result, tx = db.transaction('kv', 'readwrite'), s = tx.objectStore('kv'); const g = s.get('n'); g.onsuccess = () => { const n = (g.result || 0) + 1; s.put(n, 'n'); tx.oncomplete = () => res(n); }; };
+      rq.onerror = () => res('失敗');
+    } catch (e) { res('使えない'); }
+  });
+  (async () => {
+    const n = await idbCount; R.idbOpens = n; save();
+    let persisted = '不明', est = '';
+    try { persisted = navigator.storage && navigator.storage.persisted ? String(await navigator.storage.persisted()) : '使えない'; } catch (e) {}
+    try { if (navigator.storage && navigator.storage.estimate) { const q = await navigator.storage.estimate(); est = `${Math.round((q.usage||0)/1024)}KB 使用 ／ 上限 ${Math.round((q.quota||0)/1048576)}MB`; } } catch (e) {}
+    R.persisted = persisted; R.estimate = est; save();
+    $('#stCount').textContent = `開いた回数 ${R.opens}（IndexedDB ${n}）`;
+    $('#stInfo').textContent = `最初に開いた：${R.firstOpen}\n今回開いた：${R.lastOpen}\n消えにくい保存の指定：${persisted}\n${est}`;
+  })();
+
+  // ── 6. 合図
+  R.ev = R.ev || [];
+  const ev = name => { R.ev.push(now() + '  ' + name); R.ev = R.ev.slice(-30); save(); showEv(); };
+  const showEv = () => $('#evLog').textContent = R.ev.slice().reverse().join('\n') || 'まだありません';
+  showEv();
+  document.addEventListener('visibilitychange', () => ev('visibilitychange：' + document.visibilityState));
+  addEventListener('pagehide', e => ev('pagehide' + (e.persisted ? '（保持）' : '')));
+  addEventListener('pageshow', e => ev('pageshow' + (e.persisted ? '（保持から復帰）' : '')));
+  addEventListener('blur', () => ev('blur'));
+  addEventListener('focus', () => ev('focus'));
+  document.addEventListener('freeze', () => ev('freeze'));
+  document.addEventListener('resume', () => ev('resume'));
+
+  // ── 7・8. 向きと半開き
+  const safe = () => { const p = $('#probe').getBoundingClientRect(); return `上 ${Math.round(p.top)} 右 ${Math.round(innerWidth - p.right)} 下 ${Math.round(innerHeight - p.bottom)} 左 ${Math.round(p.left)}`; };
+  const oriText = () => {
+    const o = screen.orientation;
+    return `向き：${o ? o.type + ' ／ 角度 ' + o.angle : '取れない'}　window.orientation：${'orientation' in window ? window.orientation : 'なし'}\nページの大きさ：${innerWidth}×${innerHeight}　画面：${screen.width}×${screen.height}　倍率 ${devicePixelRatio}\n安全な余白：${safe()}`;
+  };
+  const posText = () => { const p = navigator.devicePosture; return p ? `devicePosture：${p.type}` : 'devicePosture：使えない（この中では無い）'; };
+  const showOri = () => { $('#ori').textContent = oriText(); $('#post').textContent = posText(); };
+  showOri();
+  addEventListener('resize', showOri);
+  if (screen.orientation) screen.orientation.addEventListener('change', showOri);
+  if (navigator.devicePosture) navigator.devicePosture.addEventListener('change', () => { showOri(); (R.posture = R.posture || []).push(now() + ' ' + navigator.devicePosture.type); R.posture = R.posture.slice(-10); save(); });
+  R.holes = R.holes || [];
+  const showHoles = () => $('#holeLog').textContent = R.holes.join('\n');
+  showHoles();
+  document.addEventListener('click', e => {
+    const b = e.target.closest('button[data-hole]'); if (!b) return;
+    const o = screen.orientation;
+    R.holes.push(`${b.dataset.hole}：${o ? o.type + ' 角度' + o.angle : '?'} ／ ${innerWidth}×${innerHeight} ／ 余白 ${safe()}`); R.holes = R.holes.slice(-12); save(); showHoles(); toast('記録しました');
+  });
+
+  // ── 結果
+  const report = () => {
+    const A = R.ans || {}, n = { s1_write:'1 入力欄に書けた', s1_erase:'1 入力欄で横線で消せた', s2_write:'2 文章の中に書けた', s2_erase:'2 文章の中で横線で消せた', s2_loupe:'2 何もない所で拡大鏡', s3_scroll:'3 縦に描いて画面が', s3_line:'3 線が途切れない', s4_pen:'4 Pencilの長押し', s4_finger:'4 指の長押しで選択やメニューが', s8_fold:'8 半開きでfolded' };
+    const lines = ['【Parail 検証の結果】', 'UA：' + navigator.userAgent];
+    for (const k in n) lines.push(`${n[k]}：${A[k] || '未回答'}`);
+    const d = R.draw || {}; lines.push(`3 線の数 ペン${d.pen||0} 指${d.touch||0} 最大筆圧${(d.maxP||0).toFixed(2)} 途中で切れた${d.cancel||0}`);
+    lines.push(`4 長押し ペン${L.pen} 指${L.touch} 外れた ペン${L.failpen} 指${L.failtouch}`);
+    lines.push(`5 開いた回数 ${R.opens}（IndexedDB ${R.idbOpens}） 最初 ${R.firstOpen} 消えにくい保存 ${R.persisted} ${R.estimate || ''}`);
+    lines.push('6 合図：'); lines.push(...(R.ev || []).map(s => '  ' + s));
+    lines.push('7 今の向き：' + oriText().replace(/\n/g, ' ／ '));
+    lines.push('7 穴の記録：'); lines.push(...(R.holes || []).map(s => '  ' + s));
+    lines.push('8 ' + posText() + (R.posture ? ' 変化：' + R.posture.join('、') : ''));
+    return lines.join('\n');
+  };
+  $('#copy').onclick = async () => {
+    const t = report();
+    try { await navigator.clipboard.writeText(t); toast('コピーしました'); }
+    catch (e) { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); toast('コピーしました'); }
+  };
+  $('#reset').onclick = () => { if (!confirmReset()) return; localStorage.removeItem(KEY); try { indexedDB.deleteDatabase('parail-check'); } catch (e) {} location.reload(); };
+  // 確認の窓（ブラウザの confirm は使わない）
+  let armed = 0;
+  function confirmReset() { if (Date.now() - armed < 3000) return true; armed = Date.now(); toast('もう一度押すと記録を消します'); return false; }
+})();
+</script>
+</body>
+</html>
